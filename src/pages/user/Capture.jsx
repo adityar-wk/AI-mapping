@@ -7,7 +7,10 @@ import {
 } from 'lucide-react'
 import { Topbar } from '../../App'
 import { FileIcon, Modal } from '../../components/ui'
-import { fmtTime } from '../../data'
+import { fmtTime, PERSONAS } from '../../data'
+import { useRole } from '../../App'
+import { useCatalog } from '../../store/catalog'
+import { CategoryPicker, categoryErrors, catalogLine } from '../../components/CatalogPanel'
 
 /* ── upload rules (SOW 3.2) ── */
 const ALLOWED = ['pdf', 'docx', 'xls', 'xlsx', 'png', 'jpg', 'jpeg']
@@ -24,7 +27,7 @@ const Q_WRAP = { q: 'Is there anything else in this process, or have we covered 
 
 /* questions are asked inside the thread; once answered they stay in the history as an AI turn */
 const SEED = [
-  { who: 'ai', text: 'Let’s document a process. In your own words, what is the process called and what usually kicks it off?' },
+  { who: 'ai', text: 'Let’s document this process. In your own words, what usually kicks it off?' },
   { who: 'me', via: 'voice', text: 'It’s our grant pre-award routing. It starts when a PI finds a funding opportunity and sends us an intent to apply.' },
   { who: 'ai', text: 'Got it — the trigger is a PI identifying a funding opportunity. Who checks eligibility, and what happens if the opportunity isn’t eligible?' },
   {
@@ -106,10 +109,66 @@ function captured(stage, answers, skipped, corrections = []) {
 
 const isDone = (t) => /everything|that'?’?s all|done|nothing else|covered/i.test(t)
 
+// Name, category and sub category are collected before the process is created (POST /processes
+// needs them); the conversation starts after. Category lists come from the department's Supervisors.
 export default function Capture() {
+  const [setup, setSetup] = useState(null) // { name, category, subcategory }
+  if (!setup) return <NewProcessSetup onStart={setSetup} />
+  return <CaptureSession setup={setup} />
+}
+
+const NAME_MAX = 120
+
+function NewProcessSetup({ onStart }) {
+  const nav = useNavigate()
+  const { role } = useRole()
+  const { categories } = useCatalog()
+  const me = PERSONAS[role] || PERSONAS.user
+  const [v, setV] = useState({ name: '', category: '', subcategory: undefined })
+  const [tried, setTried] = useState(false)
+  const errors = { ...categoryErrors(v, categories) }
+  const name = v.name.trim().replace(/\s+/g, ' ')
+  if (!name) errors.name = 'Enter a name for the process.'
+  else if (name.length > NAME_MAX) errors.name = `Use ${NAME_MAX} characters or fewer.`
+  const show = tried ? errors : {}
+  const start = () => { setTried(true); if (!Object.keys(errors).length) onStart({ ...v, name }) }
+  return (
+    <>
+      <Topbar crumbs={[{ label: 'My processes', to: '/home' }, { label: 'New process' }]} />
+      <div className="page" style={{ maxWidth: 720 }}>
+        <div className="stack" style={{ gap: 4 }}>
+          <h1>New process</h1>
+          <p className="lede muted">Name it and file it first. Then describe it to the assistant by talking or typing, and attach any documents you have.</p>
+        </div>
+        <div className="card card-pad stack gap4">
+          <div className="field">
+            <label htmlFor="np-name">Process name</label>
+            <input id="np-name" className="input" autoFocus value={v.name} maxLength={NAME_MAX + 20} placeholder="e.g. Grant pre-award proposal routing"
+              onChange={(e) => setV({ ...v, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && start()} aria-invalid={!!show.name} />
+            {show.name ? <span className="field-err">{show.name}</span> : <span className="hint">You can change it later.</span>}
+          </div>
+          <CategoryPicker value={v} onChange={(x) => setV({ ...v, ...x })} errors={show} idPrefix="np" />
+          <div className="field">
+            <label>Department</label>
+            <span className="ink2">{me.dept}</span>
+          </div>
+          <div className="row gap2">
+            <button className="btn primary" onClick={start}><Sparkles />Start describing</button>
+            <button className="btn ghost" onClick={() => nav('/home')}>Cancel</button>
+            {categories.length === 0 && <span className="hint">No categories yet. Ask your Supervisor to add one.</span>}
+          </div>
+        </div>
+      </div>
+    </>
+  )
+}
+
+function CaptureSession({ setup }) {
   const [params] = useSearchParams()
   const nav = useNavigate()
-  const startTyping = params.get('mode') === 'text'
+  // Talking and typing are both available from the start; nothing records until the mic is tapped.
+  // (?mode=voice keeps the scripted voice demo for walkthroughs.)
+  const startTyping = params.get('mode') !== 'voice'
   const [msgs, setMsgs] = useState(SEED)
   const [segs, setSegs] = useState(startTyping ? [] : SEGMENTS)
   const [rec, setRec] = useState(startTyping ? 'stopped' : 'recording') // recording | paused | stopped
@@ -118,7 +177,7 @@ export default function Capture() {
   const [draft, setDraft] = useState('')
   const [files, setFiles] = useState([]) // attached to the next message
   const [thinking, setThinking] = useState(false)
-  const [title, setTitle] = useState('Grant pre-award proposal routing')
+  const [title, setTitle] = useState(setup.name)
   const [confirmGen, setConfirmGen] = useState(false)
   const [ask, setAsk] = useState({ list: [Q_ORDER], i: 0 }) // current question set, or null
   const [stage, setStage] = useState('order') // order | details | wrap | more | done
@@ -281,6 +340,7 @@ export default function Capture() {
         <section className="pane chat-pane" aria-label="Conversation">
           <div className="pane-head">
             <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Process name" style={{ background: 'transparent', border: 0, fontFamily: 'var(--serif)', fontSize: 18, fontWeight: 600, padding: '2px 0', maxWidth: 520 }} />
+            <span className="hint" style={{ flex: 'none' }}>{catalogLine(setup)}</span>
           </div>
 
           <div className="pane-body">
@@ -428,7 +488,7 @@ export default function Capture() {
 
       {confirmGen && (
         <Modal title="Generate map and document?" sub="Both outputs are created together from the same captured information." onClose={() => setConfirmGen(false)}
-          foot={<><button className="btn ghost" onClick={() => setConfirmGen(false)}>Not yet</button><button className="btn primary" onClick={() => nav('/process/p-104/edit?generated=1')}><Sparkles />Generate</button></>}>
+          foot={<><button className="btn ghost" onClick={() => setConfirmGen(false)}>Not yet</button><button className="btn primary" onClick={() => nav(`/process/p-104/edit?${new URLSearchParams({ generated: '1', name: title.trim() || setup.name, cat: setup.category, ...(setup.subcategory ? { sub: setup.subcategory } : {}) })}`)}><Sparkles />Generate</button></>}>
           {skipped.length > 0 && <div className="notice warn"><HelpCircle /><span><b>{skipped.length} question{skipped.length > 1 ? 's were' : ' was'} skipped.</b> Missing details will appear as “not yet described” in the document rather than being filled in.</span></div>}
           {unconfirmedDocs > 0 && <div className="notice info"><FileSearch /><span>{unconfirmedDocs} uploaded document{unconfirmedDocs > 1 ? 's have' : ' has'} extracted content you haven’t confirmed. Unconfirmed content won’t be used.</span></div>}
           {!skipped.length && !unconfirmedDocs && <div className="notice ok"><CheckCircle2 /><span>Every question is answered and all documents are confirmed.</span></div>}

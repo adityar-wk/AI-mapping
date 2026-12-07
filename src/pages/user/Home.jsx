@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, ChevronRight } from 'lucide-react'
-import { Topbar } from '../../App'
+import { Topbar, useRole } from '../../App'
 import { PROCESSES, PERSONAS, fmtDate, greeting } from '../../data'
 import ProcessCard from '../../components/ProcessCard'
 
-const me = PERSONAS.user
-
 export default function Home() {
+  const { role } = useRole()
+  // Department Admins, Supervisors and Users can create processes, so this shows the current persona's own work.
+  const me = PERSONAS[role] || PERSONAS.user
   const nav = useNavigate()
   const [f, setF] = useState('all')
   const mine = PROCESSES.filter((p) => p.creator === me.name)
@@ -25,7 +26,9 @@ export default function Home() {
       <div className="page">
         <div className="page-head">
           <div>
-            <p className="lede">{greeting()}, {me.name.split(' ')[0]}. Your submissions go to {me.supervisor} for review.</p>
+            <p className="lede">{greeting()}, {me.name.split(' ')[0]}. {me.supervisor
+              ? `Your submissions go to ${me.supervisor} for review.`
+              : 'Processes you’ve created. Open a draft to keep working on its map.'}</p>
           </div>
         </div>
 
@@ -56,9 +59,18 @@ export default function Home() {
           <span className="hint">One active draft per process · submitted work is view-only during review</span>
         </div>
 
-        <div className="card-grid">
-          {rows.map((p) => <ProcessCard key={p.id} p={p} mine onOpen={() => open(p)} />)}
-        </div>
+        {mine.length === 0 ? (
+          <div className="card empty">
+            <Plus />
+            <span style={{ color: 'var(--ink-2)', fontWeight: 500 }}>No processes yet</span>
+            <span className="hint">Create your first process: give it a name, then describe or draw who does what.</span>
+            <button className="btn primary sm" onClick={() => nav('/capture/new')}><Plus />New process</button>
+          </div>
+        ) : (
+          <div className="card-grid">
+            {rows.map((p) => <ProcessCard key={p.id} p={p} mine onOpen={() => open(p)} />)}
+          </div>
+        )}
       </div>
     </>
   )

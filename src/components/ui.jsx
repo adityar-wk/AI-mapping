@@ -43,8 +43,11 @@ export function Rail({ status }) {
   )
 }
 
-export function Avatar({ name, sm }) {
-  return <span className={`avatar ${sm ? 'sm' : ''}`} aria-hidden>{initials(name || '?')}</span>
+/* Shows the person's uploaded photo when there is one, otherwise their initials. */
+export function Avatar({ name, sm, lg, src }) {
+  const cls = `avatar ${sm ? 'sm' : ''} ${lg ? 'lg' : ''}`
+  if (src) return <img className={`${cls} photo`} src={src} alt="" aria-hidden />
+  return <span className={cls} aria-hidden>{initials(name || '?')}</span>
 }
 
 export function Modal({ title, sub, onClose, children, foot, lg }) {

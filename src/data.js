@@ -18,28 +18,77 @@ export const PERSONAS = {
 }
 
 export const DEPARTMENTS = [
-  { id: 'osp', name: 'Office of Sponsored Programs', desc: 'Pre-award and post-award grant administration.', admin: 'Priya Natarajan', users: 14, supervisors: 3, processes: 22, status: 'Active' },
-  { id: 'reg', name: 'Office of the Registrar', desc: 'Enrollment records, transcripts, degree audit.', admin: 'Kevin Marsh', users: 19, supervisors: 4, processes: 31, status: 'Active' },
-  { id: 'fa', name: 'Financial Aid', desc: 'Aid packaging, verification and disbursement.', admin: 'Alicia Gomez', users: 11, supervisors: 2, processes: 17, status: 'Active' },
-  { id: 'car', name: 'Career Services', desc: 'Student career readiness and employer relations.', admin: 'Jonah Pierce', users: 8, supervisors: 2, processes: 9, status: 'Active' },
-  { id: 'mkt', name: 'Marketing & Communications', desc: 'Brand, web and campaign operations.', admin: 'Sara Lindqvist', users: 9, supervisors: 2, processes: 12, status: 'Active' },
-  { id: 'hr', name: 'Human Resources', desc: 'Hiring, onboarding and employee records.', admin: '—', users: 0, supervisors: 0, processes: 0, status: 'Setup pending' },
-  { id: 'cce', name: 'Continuing Education', desc: 'Merged into the Braniff Graduate School in 2025.', admin: '—', users: 0, supervisors: 0, processes: 6, status: 'Archived' },
+  { id: 'osp', name: 'Office of Sponsored Programs', desc: 'Pre-award and post-award grant administration.', users: 14, supervisors: 3, processes: 22, status: 'Active' },
+  { id: 'reg', name: 'Office of the Registrar', desc: 'Enrollment records, transcripts, degree audit.', users: 19, supervisors: 4, processes: 31, status: 'Active' },
+  { id: 'fa', name: 'Financial Aid', desc: 'Aid packaging, verification and disbursement.', users: 11, supervisors: 2, processes: 17, status: 'Active' },
+  { id: 'car', name: 'Career Services', desc: 'Student career readiness and employer relations.', users: 8, supervisors: 2, processes: 9, status: 'Active' },
+  { id: 'mkt', name: 'Marketing & Communications', desc: 'Brand, web and campaign operations.', users: 9, supervisors: 2, processes: 12, status: 'Active' },
+  { id: 'hr', name: 'Human Resources', desc: 'Hiring, onboarding and employee records.', users: 0, supervisors: 0, processes: 0, status: 'Active' },
+  { id: 'cce', name: 'Continuing Education', desc: 'Merged into the Braniff Graduate School in 2025.', users: 0, supervisors: 0, processes: 6, status: 'Archived' },
 ]
 
-export const CATEGORIES = ['Grants', 'Compliance', 'Student records', 'Finance', 'Onboarding', 'Communications']
+// Department Admins are users with a DEPT_ADMIN role on one department (app_user + role_assignment).
+// They are created on Institute Admin → Department admins, never as part of creating a department.
+const da = (id, firstName, lastName, departmentId, email, phone, status, created) => ({
+  id, firstName, lastName, departmentId, email, countryCode: '+1', phone, status, created,
+  address: '1845 E Northgate Dr', country: 'United States', state: 'Texas', city: 'Irving', zipcode: '75062',
+})
+export const DEPT_ADMINS = [
+  da('da-1', 'Priya', 'Natarajan', 'osp', 'pnatarajan@udallas.edu', '9727215101', 'Active', '2026-02-03'),
+  da('da-2', 'Kevin', 'Marsh', 'reg', 'kmarsh@udallas.edu', '9727215102', 'Active', '2026-02-03'),
+  da('da-3', 'Alicia', 'Gomez', 'fa', 'agomez@udallas.edu', '9727215103', 'Active', '2026-02-10'),
+  da('da-4', 'Jonah', 'Pierce', 'car', 'jpierce@udallas.edu', '9727215104', 'Active', '2026-03-02'),
+  da('da-5', 'Sara', 'Lindqvist', 'mkt', 'slindqvist@udallas.edu', '9727215105', 'Invited', '2026-11-12'),
+  { ...da('da-6', 'Owen', 'Hartley', 'cce', 'ohartley@udallas.edu', '9727215106', 'Deactivated', '2025-01-15'), deactivatedFrom: 'Active', removedOn: '2025-06-30' },
+  { ...da('da-7', 'Mei', 'Chen', 'fa', 'mchen@udallas.edu', '9727215107', 'Deactivated', '2026-02-10'), deactivatedFrom: 'Active', removedOn: '2026-10-04' },
+]
+
+// Categories and sub categories. Each department's Supervisors create, rename and delete them
+// (Supervisor → Categories). A process is filed under one category and, when it has any, one sub category.
+export const CATEGORY_TREE = [
+  { id: 'c-grants', name: 'Grants', subs: [{ id: 's-pre', name: 'Pre-award' }, { id: 's-post', name: 'Post-award' }, { id: 's-sub', name: 'Subawards' }] },
+  { id: 'c-comp', name: 'Compliance', subs: [{ id: 's-effort', name: 'Effort reporting' }, { id: 's-fed', name: 'Federal regulations' }] },
+  { id: 'c-fin', name: 'Finance', subs: [{ id: 's-budget', name: 'Budgets' }, { id: 's-cost', name: 'Cost-share' }] },
+  { id: 'c-rec', name: 'Student records', subs: [] },
+  { id: 'c-onb', name: 'Onboarding', subs: [] },
+  { id: 'c-com', name: 'Communications', subs: [] },
+]
+export const CATEGORIES = CATEGORY_TREE.map((c) => c.name)
+
+// People across the institute who can be given view access to a process (Supervisor → Share).
+export const DIRECTORY = [
+  { id: 'u1', name: 'Maria Okafor', email: 'mokafor@udallas.edu', dept: 'Office of Sponsored Programs' },
+  { id: 'u2', name: 'Leo Brandt', email: 'lbrandt@udallas.edu', dept: 'Office of Sponsored Programs' },
+  { id: 'u3', name: 'Hannah Cole', email: 'hcole@udallas.edu', dept: 'Office of Sponsored Programs' },
+  { id: 'r1', name: 'Kevin Marsh', email: 'kmarsh@udallas.edu', dept: 'Office of the Registrar' },
+  { id: 'r2', name: 'Rosa Diaz', email: 'rdiaz@udallas.edu', dept: 'Office of the Registrar' },
+  { id: 'f1', name: 'Alicia Gomez', email: 'agomez@udallas.edu', dept: 'Financial Aid' },
+  { id: 'f2', name: 'Ben Oduya', email: 'boduya@udallas.edu', dept: 'Financial Aid' },
+  { id: 'k1', name: 'Jonah Pierce', email: 'jpierce@udallas.edu', dept: 'Career Services' },
+  { id: 'm1', name: 'Sara Lindqvist', email: 'slindqvist@udallas.edu', dept: 'Marketing & Communications' },
+  { id: 'h1', name: 'Tess Albright', email: 'talbright@udallas.edu', dept: 'Human Resources' },
+]
+
+// processId → people given view access by a Supervisor of the process's department.
+// Only the approved version is visible to them; they can't edit, comment or see drafts.
+export const SHARES = {
+  'p-082': [{ userId: 'r1', by: 'Daniel Reyes', at: '2026-11-02' }, { userId: 'f1', by: 'Daniel Reyes', at: '2026-11-05' }],
+  'p-021': [{ userId: 'u1', by: 'Rosa Diaz', at: '2026-10-14' }],
+  'p-056': [{ userId: 'u1', by: 'Ben Oduya', at: '2026-10-20' }],
+  'p-063': [{ userId: 'u1', by: 'Jonah Pierce', at: '2026-09-01' }],
+}
 
 // status: draft | review | returned | approved
 export const PROCESSES = [
-  { id: 'p-104', name: 'Grant pre-award proposal routing', dept: 'Office of Sponsored Programs', category: 'Grants', tags: ['pre-award', 'routing', 'budget'], creator: 'Maria Okafor', owner: 'Director, Sponsored Programs', status: 'draft', version: '3.0', approvedVersion: '2.1', updated: '2026-11-16T15:42:00', supervisor: 'Daniel Reyes' },
-  { id: 'p-118', name: 'Subaward agreement setup', dept: 'Office of Sponsored Programs', category: 'Grants', tags: ['subaward', 'contracts'], creator: 'Maria Okafor', owner: 'Grants Contract Officer', status: 'review', version: '1.0', approvedVersion: null, updated: '2026-11-14T10:05:00', supervisor: 'Daniel Reyes' },
-  { id: 'p-097', name: 'Effort certification cycle', dept: 'Office of Sponsored Programs', category: 'Compliance', tags: ['effort', 'federal'], creator: 'Maria Okafor', owner: 'Compliance Analyst', status: 'returned', version: '1.0', approvedVersion: null, updated: '2026-11-12T09:30:00', supervisor: 'Daniel Reyes', feedback: 'The PI attestation step is missing the 30-day deadline and what happens when a PI does not respond. Please add the escalation path to the department chair.' },
-  { id: 'p-082', name: 'No-cost extension request', dept: 'Office of Sponsored Programs', category: 'Grants', tags: ['post-award', 'extension'], creator: 'Maria Okafor', owner: 'Director, Sponsored Programs', status: 'approved', version: '1.2', approvedVersion: '1.2', updated: '2026-10-28T14:12:00', supervisor: 'Daniel Reyes' },
-  { id: 'p-131', name: 'Cost-share documentation', dept: 'Office of Sponsored Programs', category: 'Finance', tags: ['cost-share', 'budget'], creator: 'Leo Brandt', owner: 'Grants Accountant', status: 'review', version: '2.0', approvedVersion: '1.0', updated: '2026-11-15T16:20:00', supervisor: 'Daniel Reyes' },
-  { id: 'p-140', name: 'Award acceptance and account setup', dept: 'Office of Sponsored Programs', category: 'Grants', tags: ['award', 'banner'], creator: 'Hannah Cole', owner: 'Grants Accountant', status: 'review', version: '1.0', approvedVersion: null, updated: '2026-11-16T11:48:00', supervisor: 'Daniel Reyes' },
+  { id: 'p-104', name: 'Grant pre-award proposal routing', dept: 'Office of Sponsored Programs', category: 'Grants', subcategory: 'Pre-award', tags: ['pre-award', 'routing', 'budget'], creator: 'Maria Okafor', owner: 'Director, Sponsored Programs', status: 'draft', version: '3.0', approvedVersion: '2.1', updated: '2026-11-16T15:42:00', supervisor: 'Daniel Reyes' },
+  { id: 'p-118', name: 'Subaward agreement setup', dept: 'Office of Sponsored Programs', category: 'Grants', subcategory: 'Subawards', tags: ['subaward', 'contracts'], creator: 'Maria Okafor', owner: 'Grants Contract Officer', status: 'review', version: '1.0', approvedVersion: null, updated: '2026-11-14T10:05:00', supervisor: 'Daniel Reyes' },
+  { id: 'p-097', name: 'Effort certification cycle', dept: 'Office of Sponsored Programs', category: 'Compliance', subcategory: 'Effort reporting', tags: ['effort', 'federal'], creator: 'Maria Okafor', owner: 'Compliance Analyst', status: 'returned', version: '1.0', approvedVersion: null, updated: '2026-11-12T09:30:00', supervisor: 'Daniel Reyes', feedback: 'The PI attestation step is missing the 30-day deadline and what happens when a PI does not respond. Please add the escalation path to the department chair.' },
+  { id: 'p-082', name: 'No-cost extension request', dept: 'Office of Sponsored Programs', category: 'Grants', subcategory: 'Post-award', tags: ['post-award', 'extension'], creator: 'Maria Okafor', owner: 'Director, Sponsored Programs', status: 'approved', version: '1.2', approvedVersion: '1.2', updated: '2026-10-28T14:12:00', supervisor: 'Daniel Reyes' },
+  { id: 'p-131', name: 'Cost-share documentation', dept: 'Office of Sponsored Programs', category: 'Finance', subcategory: 'Cost-share', tags: ['cost-share', 'budget'], creator: 'Leo Brandt', owner: 'Grants Accountant', status: 'review', version: '2.0', approvedVersion: '1.0', updated: '2026-11-15T16:20:00', supervisor: 'Daniel Reyes' },
+  { id: 'p-140', name: 'Award acceptance and account setup', dept: 'Office of Sponsored Programs', category: 'Grants', subcategory: 'Post-award', tags: ['award', 'banner'], creator: 'Hannah Cole', owner: 'Grants Accountant', status: 'review', version: '1.0', approvedVersion: null, updated: '2026-11-16T11:48:00', supervisor: 'Daniel Reyes' },
   { id: 'p-021', name: 'Transcript request fulfilment', dept: 'Office of the Registrar', category: 'Student records', tags: ['transcript', 'parchment'], creator: 'Kevin Marsh', owner: 'Associate Registrar', status: 'approved', version: '4.0', approvedVersion: '4.0', updated: '2026-09-30T08:10:00', crossDept: true },
   { id: 'p-034', name: 'Grade change approval', dept: 'Office of the Registrar', category: 'Student records', tags: ['grades', 'faculty'], creator: 'Rosa Diaz', owner: 'Registrar', status: 'approved', version: '2.3', approvedVersion: '2.3', updated: '2026-10-11T13:40:00', crossDept: true },
-  { id: 'p-056', name: 'Federal verification (V1–V6)', dept: 'Financial Aid', category: 'Compliance', tags: ['FAFSA', 'verification'], creator: 'Alicia Gomez', owner: 'Director of Financial Aid', status: 'approved', version: '3.1', approvedVersion: '3.1', updated: '2026-10-02T10:00:00', crossDept: false, restricted: true },
+  { id: 'p-056', name: 'Federal verification (V1–V6)', dept: 'Financial Aid', category: 'Compliance', subcategory: 'Federal regulations', tags: ['FAFSA', 'verification'], creator: 'Alicia Gomez', owner: 'Director of Financial Aid', status: 'approved', version: '3.1', approvedVersion: '3.1', updated: '2026-10-02T10:00:00', crossDept: false, restricted: true },
   { id: 'p-063', name: 'Student profile onboarding (Career Connect)', dept: 'Career Services', category: 'Onboarding', tags: ['handshake', 'students'], creator: 'Jonah Pierce', owner: 'Career Advisor', status: 'approved', version: '1.0', approvedVersion: '1.0', updated: '2026-08-21T09:00:00', crossDept: true },
   { id: 'p-071', name: 'Campaign request intake (Level Up)', dept: 'Marketing & Communications', category: 'Communications', tags: ['campaign', 'intake'], creator: 'Sara Lindqvist', owner: 'Marketing Manager', status: 'approved', version: '2.0', approvedVersion: '2.0', updated: '2026-07-14T15:30:00', crossDept: true },
   { id: 'p-012', name: 'Non-credit course registration', dept: 'Continuing Education', category: 'Student records', tags: ['non-credit'], creator: 'Former staff', owner: 'Program Coordinator', status: 'approved', version: '1.4', approvedVersion: '1.4', updated: '2025-04-02T09:00:00', crossDept: true, archivedDept: true },
@@ -110,42 +159,50 @@ export const DOC = {
   exceptions: null, // intentionally missing → shows "needs clarification"
 }
 
+// Full onboarding profile (same fields as the admin forms). Seed rows only had name + email.
+const withProfile = (p, i) => ({
+  firstName: p.name.split(' ')[0], lastName: p.name.split(' ').slice(1).join(' '),
+  countryCode: '+1', phone: `97272153${String(i).padStart(2, '0')}`,
+  address: '1845 E Northgate Dr', country: 'United States', state: 'Texas', city: 'Irving', zipcode: '75062',
+  departmentId: 'osp', created: p.status === 'Invited' ? '2026-11-14' : '2026-03-02', ...p,
+})
+
 export const SUPERVISORS = [
-  // the department admin can also act as a supervisor and review submissions
-  { id: 's0', name: 'Priya Natarajan', email: 'pnatarajan@udallas.edu', team: 'Pre-award', users: 0, pending: 0, status: 'Active', history: true, isAdmin: true },
   { id: 's1', name: 'Daniel Reyes', email: 'dreyes@udallas.edu', team: 'Pre-award', users: 5, pending: 3, status: 'Active', history: true },
   { id: 's2', name: 'Angela Wu', email: 'awu@udallas.edu', team: 'Post-award', users: 0, pending: 0, status: 'Deactivated', history: true },
-  { id: 's5', name: 'Lena Ortiz', email: 'lortiz@udallas.edu', team: 'Pre-award', users: 1, pending: 0, status: 'Active', history: true },
   { id: 's3', name: 'Marcus Bell', email: 'mbell@udallas.edu', team: 'Compliance', users: 4, pending: 1, status: 'Active', history: true },
   { id: 's4', name: 'Grace Tran', email: 'gtran@udallas.edu', team: 'Post-award', users: 0, pending: 0, status: 'Invited', history: false },
-]
+].map(withProfile)
 
 export const USERS = [
   { id: 'u1', name: 'Maria Okafor', email: 'mokafor@udallas.edu', supervisor: 'Daniel Reyes', drafts: 1, processes: 4, status: 'Active', history: true, lastActive: '2026-11-16' },
   { id: 'u2', name: 'Leo Brandt', email: 'lbrandt@udallas.edu', supervisor: 'Daniel Reyes', drafts: 0, processes: 3, status: 'Active', history: true, lastActive: '2026-11-15' },
-  { id: 'u3', name: 'Hannah Cole', email: 'hcole@udallas.edu', supervisor: 'Lena Ortiz', drafts: 0, processes: 2, status: 'Active', history: true, lastActive: '2026-11-16' },
+  { id: 'u3', name: 'Hannah Cole', email: 'hcole@udallas.edu', supervisor: 'Daniel Reyes', drafts: 0, processes: 2, status: 'Active', history: true, lastActive: '2026-11-16' },
   { id: 'u4', name: 'Samuel Ortiz', email: 'sortiz@udallas.edu', supervisor: 'Marcus Bell', drafts: 2, processes: 5, status: 'Active', history: true, lastActive: '2026-11-11' },
-  { id: 'u5', name: 'Nora Feld', email: 'nfeld@udallas.edu', supervisor: null, drafts: 0, processes: 0, status: 'Invited', history: false, lastActive: '—' },
+  { id: 'u5', name: 'Nora Feld', email: 'nfeld@udallas.edu', supervisor: 'Marcus Bell', drafts: 0, processes: 0, status: 'Invited', history: false, lastActive: '—' },
   { id: 'u6', name: 'Ian Whitaker', email: 'iwhitaker@udallas.edu', supervisor: 'Marcus Bell', drafts: 1, processes: 6, status: 'Deactivated', history: true, lastActive: '2026-09-02' },
-]
-
-export const GRANTS = [
-  { id: 'g2', kind: 'Department', who: 'Office of Sponsored Programs', target: 'Career Services', by: 'Thomas Healy', at: '2026-08-12' },
-  { id: 'g3', kind: 'Department', who: 'Financial Aid', target: 'Office of the Registrar', by: 'Thomas Healy', at: '2026-05-20' },
-  { id: 'g5', kind: 'Department', who: 'Office of Sponsored Programs', target: 'Marketing & Communications', by: 'Thomas Healy', at: '2026-10-22' },
-]
+].map((p, i) => withProfile(p, i + 10))
 
 export const INSTITUTES = [
-  { id: 'udallas', name: 'University of Dallas', branch: 'Irving campus', type: 'University', website: 'https://udallas.edu', email: 'info@udallas.edu', phones: [{ label: 'Main', number: '+1 972-721-5000' }, { label: 'IT help desk', number: '+1 972-721-5300' }], address: { line1: '1845 E Northgate Dr', line2: '', city: 'Irving', state: 'TX', postal: '75062', country: 'United States' }, timezone: 'America/Chicago', tenant: 'tnt_7f3a91c2', domain: 'udallas.edu', admin: 'Thomas Healy', status: 'Active', users: 61, processes: 97, storage: 18.4, storageCap: 50, ai: 412_000, created: '2026-05-12' },
-  { id: 'smu-pilot', name: 'Northlake Community College', branch: 'Main campus', type: 'Community college', website: 'https://northlake.edu', email: 'contact@northlake.edu', phones: [{ label: 'Main', number: '+1 214-555-0140' }], address: { line1: '5001 N MacArthur Blvd', line2: '', city: 'Irving', state: 'TX', postal: '75038', country: 'United States' }, timezone: 'America/Chicago', tenant: 'tnt_2b81d0e4', domain: 'northlake.edu', admin: 'Renee Castillo', status: 'Active', users: 23, processes: 31, storage: 6.1, storageCap: 50, ai: 158_000, created: '2026-08-01' },
-  { id: 'stmary', name: 'St. Brendan Seminary', branch: '', type: 'Seminary', website: 'https://stbrendan.org', email: 'office@stbrendan.org', phones: [{ label: 'Main', number: '+1 312-555-0188' }], address: { line1: '200 Abbey Rd', line2: '', city: 'Chicago', state: 'IL', postal: '60614', country: 'United States' }, timezone: 'America/Chicago', tenant: 'tnt_c40e7a11', domain: 'stbrendan.org', admin: null, status: 'Suspended', users: 9, processes: 4, storage: 0.8, storageCap: 20, ai: 12_400, created: '2026-03-03' },
-  { id: 'old', name: 'Trinity Valley Institute', branch: 'Downtown campus', type: 'College', website: 'https://tvi.edu', email: 'registrar@tvi.edu', phones: [], address: { line1: '90 Commerce St', line2: 'Suite 400', city: 'Fort Worth', state: 'TX', postal: '76102', country: 'United States' }, timezone: 'America/Chicago', tenant: 'tnt_99ad0f52', domain: 'tvi.edu', admin: 'Mark Ellison', status: 'Archived', users: 0, processes: 48, storage: 9.7, storageCap: 50, ai: 0, created: '2025-09-15' },
+  { id: 'udallas', name: 'University of Dallas', tenant: 'tnt_7f3a91c2', domains: ['udallas.edu'], status: 'Active', users: 61, processes: 97, storage: 18.4, ai: 412_000, aiTotal: 2_101_000, created: '2026-05-12', website: 'https://udallas.edu', address: '1845 E Northgate Dr', country: 'United States', state: 'Texas', city: 'Irving', zipcode: '75062', sso: { status: 'Active', discoveryUrl: 'https://sso.udallas.edu/adfs/.well-known/openid-configuration', clientId: '7c1e4b9a-2f6d-4e8a-9b3c-51d0a7e2f4c8', secretSetAt: '2026-05-14', lastTest: { ok: true, at: '2026-05-14 10:42' } }, description: 'Private Catholic university with undergraduate, graduate and business programs.' },
+  { id: 'smu-pilot', name: 'Northlake Community College', tenant: 'tnt_2b81d0e4', domains: ['northlake.edu'], status: 'Active', users: 23, processes: 31, storage: 6.1, ai: 158_000, aiTotal: 402_000, created: '2026-08-01', website: 'https://northlake.edu', address: '5001 N MacArthur Blvd', country: 'United States', state: 'Texas', city: 'Irving', zipcode: '75038', sso: { status: 'Draft', discoveryUrl: 'https://adfs.northlake.edu/adfs/.well-known/openid-configuration', clientId: 'b2d9f0c4-61a7-4c3e-8f15-9e0a2c7d6b31', secretSetAt: '2026-11-18', lastTest: null }, description: '' },
+  { id: 'stmary', name: 'St. Brendan Seminary', tenant: 'tnt_c40e7a11', domains: ['stbrendan.org'], status: 'Active', users: 9, processes: 4, storage: 0.8, ai: 12_400, aiTotal: 96_500, created: '2026-03-03', website: 'https://stbrendan.org', address: '200 Seminary Road', country: 'United States', state: 'New York', city: 'Albany', zipcode: '12203', sso: null, description: '' },
+  { id: 'old', name: 'Trinity Valley Institute', tenant: 'tnt_99ad0f52', domains: ['tvi.edu'], status: 'Archived', users: 0, processes: 48, storage: 9.7, ai: 0, aiTotal: 1_240_000, created: '2025-09-15', website: 'https://tvi.edu', address: '17 Valley View Lane', country: 'United States', state: 'Texas', city: 'Valley View', zipcode: '76272', sso: { status: 'Disabled', discoveryUrl: 'https://sso.tvi.edu/adfs/.well-known/openid-configuration', clientId: 'e5a3c8d1-0b4f-47e2-a6d9-3c1f8b2e7a05', secretSetAt: '2025-09-20', lastTest: { ok: true, at: '2025-09-20 15:08' } }, description: 'Archived after merger.' },
+]
+
+// Institute Admins, onboarded by the Super Admin from User management.
+// Each belongs to exactly one institute; the email must use that institute's domain.
+export const INSTITUTE_ADMINS = [
+  { id: 'ia-1', instituteId: 'udallas', firstName: 'Thomas', lastName: 'Healy', email: 'thealy@udallas.edu', countryCode: '+1', phone: '9725550142', address: '1845 E Northgate Dr', country: 'United States', state: 'Texas', city: 'Irving', zipcode: '75062', status: 'Active', created: '2026-05-12' },
+  { id: 'ia-2', instituteId: 'smu-pilot', firstName: 'Renee', lastName: 'Castillo', email: 'rcastillo@northlake.edu', countryCode: '+1', phone: '9725550178', address: '5001 N MacArthur Blvd', country: 'United States', state: 'Texas', city: 'Irving', zipcode: '75038', status: 'Active', created: '2026-08-01' },
+  { id: 'ia-3', instituteId: 'old', firstName: 'Mark', lastName: 'Ellison', email: 'mellison@tvi.edu', countryCode: '+1', phone: '9405550110', address: '17 Valley View Lane', country: 'United States', state: 'Texas', city: 'Valley View', zipcode: '76272', status: 'Deactivated', deactivatedFrom: 'Active', deactivatedOn: '2025-12-01', statusReason: 'Institute archived', created: '2025-09-15' },
+  { id: 'ia-4', instituteId: 'udallas', firstName: 'Clara', lastName: 'Nunez', email: 'cnunez@udallas.edu', countryCode: '+1', phone: '9725550166', address: '1845 E Northgate Dr', country: 'United States', state: 'Texas', city: 'Irving', zipcode: '75062', status: 'Deactivated', deactivatedFrom: 'Active', deactivatedOn: '2026-09-30', statusReason: 'On sabbatical', created: '2026-05-12' },
 ]
 
 export const NOTIFICATIONS = {
   user: [
     { id: 1, kind: 'returned', title: 'Effort certification cycle was returned', body: 'Daniel Reyes: "The PI attestation step is missing the 30-day deadline…"', at: '2 days ago', to: '/process/p-097/edit', unread: true, channel: 'In-app · Email' },
-    { id: 2, kind: 'approved', title: 'No-cost extension request approved as v1.2', body: 'Published to the Office of Sponsored Programs library.', at: 'Oct 28', to: '/process/p-082', unread: false, channel: 'In-app · Email' },
+    { id: 2, kind: 'approved', title: 'No-cost extension request approved as v1.2', body: 'Version 1.2 is now the approved version.', at: 'Oct 28', to: '/process/p-082', unread: false, channel: 'In-app · Email' },
   ],
   supervisor: [
     { id: 3, kind: 'review', title: 'Award acceptance and account setup submitted', body: 'Hannah Cole submitted v1.0 for your review.', at: '4 hours ago', to: '/review/p-140', unread: true, channel: 'In-app · Email' },
