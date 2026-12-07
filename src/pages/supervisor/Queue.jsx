@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Inbox, Search } from 'lucide-react'
 import { Topbar } from '../../App'
-import { PROCESSES, fmtDate } from '../../data'
+import { fmtDate } from '../../data'
+import { useCatalog } from '../../store/catalog'
+import { catalogLine } from '../../components/CatalogPanel'
 import { Seal, Avatar, Empty, Tag, FilterButton } from '../../components/ui'
 
 const DEPT = 'Office of Sponsored Programs'
@@ -14,7 +16,8 @@ export default function Queue({ tab }) {
   const [tag, setTag] = useState('')
   const [dep, setDep] = useState('')
   const [q, setQ] = useState('')
-  const dept = PROCESSES.filter((p) => p.dept === DEPT)
+  const { processes } = useCatalog()
+  const dept = processes.filter((p) => p.dept === DEPT)
   const queue = dept.filter((p) => p.status === 'review').sort((a, b) => new Date(a.updated) - new Date(b.updated))
   const waited = (iso) => Math.max(1, Math.round((new Date('2026-11-17T09:00') - new Date(iso)) / 864e5))
 
@@ -32,7 +35,7 @@ export default function Queue({ tab }) {
                 <span className="mono muted" style={{ width: 22 }}>{String(i + 1).padStart(2, '0')}</span>
                 <div className="stack grow" style={{ gap: 4 }}>
                   <span style={{ fontWeight: 600 }}>{p.name}</span>
-                  <span className="row gap2 small ink2"><Avatar name={p.creator} sm />{p.creator} · {p.approvedVersion ? <>update to approved v{p.approvedVersion}</> : 'new process'} · {p.category}</span>
+                  <span className="row gap2 small ink2"><Avatar name={p.creator} sm />{p.creator} · {p.approvedVersion ? <>update to approved v{p.approvedVersion}</> : 'new process'} · {catalogLine(p)}</span>
                 </div>
                 <Seal v={p.version} />
                 <div className="stack" style={{ gap: 2, alignItems: 'flex-end', width: 110 }}>
@@ -80,7 +83,7 @@ export default function Queue({ tab }) {
               {rows.length === 0 && <tr><td colSpan={5} className="muted" style={{ textAlign: 'center', padding: 32 }}>No processes match these filters.</td></tr>}
               {rows.map((p) => (
                 <tr key={p.id} className="clickable" onClick={() => nav(p.status === 'review' ? `/review/${p.id}` : `/process/${p.id}`)}>
-                  <td><div className="stack" style={{ gap: 2 }}><span className="t-title">{p.name}</span><span className="hint">{p.category}{p.tags.length > 0 && ` · ${p.tags.map((t) => `#${t}`).join(' ')}`}</span></div></td>
+                  <td><div className="stack" style={{ gap: 2 }}><span className="t-title">{p.name}</span><span className="hint">{catalogLine(p)}{p.tags.length > 0 && ` · ${p.tags.map((t) => `#${t}`).join(' ')}`}</span></div></td>
                   <td className="ink2">{p.creator}</td>
                   <td><Tag status={p.status} /></td>
                   <td><div className="stack" style={{ gap: 3, alignItems: "flex-start" }}><Seal v={p.version} status={p.status} />{p.approvedVersion && p.approvedVersion !== p.version && <span className="hint">v{p.approvedVersion} is current</span>}</div></td>

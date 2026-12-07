@@ -18,7 +18,11 @@ export const inst = {
   updateDepartment(id, patch) { state = { ...state, departments: state.departments.map((d) => (d.id === id ? { ...d, ...patch } : d)) }; emit() },
   addAdmin(a) { state = { ...state, admins: [...state.admins, a] }; emit() },
   /** Revoke the DEPT_ADMIN role from oldId and grant it to `next` (one transaction in the API). */
-  replaceAdmin(oldId, next) { state = { ...state, admins: [...state.admins.filter((a) => a.id !== oldId), next] }; emit() },
+  replaceAdmin(oldId, next) {
+    const on = new Date().toISOString().slice(0, 10)
+    const name = `${next.firstName} ${next.lastName}`.trim()
+    state = { ...state, admins: [...state.admins.map((a) => (a.id === oldId ? { ...a, status: 'Deactivated', removedOn: on, replacedBy: name } : a)), next] }; emit()
+  },
   updateAdmin(id, patch) { state = { ...state, admins: state.admins.map((a) => (a.id === id ? { ...a, ...patch } : a)) }; emit() },
 }
 

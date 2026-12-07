@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import { Plus, MoreHorizontal, PenLine, Archive, Ban, Search, UserPlus, Replace } from 'lucide-react'
 import { Topbar } from '../../App'
-import { INSTITUTE } from '../../data'
 import { Tag, Dropdown, Modal, FilterButton, useToast } from '../../components/ui'
 import { adminName } from '../../components/AdminForm'
 import { useInstitute, inst, adminsOf } from './store'
@@ -41,7 +40,7 @@ export default function InstOverview() {
         <button className="btn primary" onClick={() => setDlg({ kind: 'create' })}><Plus />New department</button>
       </Topbar>
       <div className="page">
-        <p className="lede muted">Departments and people across your institute · tenant <span className="mono">{INSTITUTE.tenant}</span></p>
+        <p className="lede muted">Departments and people across your institute</p>
 
         <div className="ledger">
           <div><span className="eyebrow">Departments</span><span className="big">{departments.length}</span><span className="sub">{count('Active')} active · {count('Archived')} archived{noAdminCount ? ` · ${noAdminCount} without an admin` : ''}</span></div>
@@ -116,13 +115,18 @@ export default function InstOverview() {
       {dlg?.kind === 'archive' && (() => {
         const people = dlg.d.users + dlg.d.supervisors
         const adms = adminsOf(admins, dlg.d.id).length
-        const blocked = people + adms > 0
+        const blocked = people + adms + dlg.d.processes > 0
+        const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
+        const reasons = [
+          people + adms > 0 && `${plural(people + adms, 'role is', 'roles are')} still held here (${plural(people, 'user or supervisor role', 'user and supervisor roles')}, ${plural(adms, 'department admin', 'department admins')})`,
+          dlg.d.processes > 0 && `${plural(dlg.d.processes, 'process belongs', 'processes belong')} here`,
+        ].filter(Boolean).join(', and ')
         return (
           <Modal title={`Archive ${dlg.d.name}?`} sub="Archived departments can’t receive new people or assignments." onClose={() => setDlg(null)}
             foot={<><button className="btn ghost" onClick={() => setDlg(null)}>Cancel</button><button className="btn primary" disabled={blocked} onClick={() => { inst.updateDepartment(dlg.d.id, { status: 'Archived' }); setDlg(null); toast('Department archived') }}><Archive />Archive</button></>}>
             {blocked
-              ? <div className="notice warn"><Ban /><span><b>{people + adms} people still hold a role here</b> ({people} users and supervisors, {adms} department admins). Reassign or deactivate them, and resolve pending reviews, before archiving.</span></div>
-              : <p className="ink2">Its {dlg.d.processes} approved processes, versions and audit history are kept.</p>}
+              ? <div className="notice warn"><Ban /><span>{reasons}. Reassign or remove them, and resolve pending reviews, before archiving.</span></div>
+              : <p className="ink2">Its approved processes, versions and audit history are kept.</p>}
           </Modal>
         )
       })()}

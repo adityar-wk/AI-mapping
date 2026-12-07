@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Pause, Play, Archive, Copy, Users, FileStack, HardDrive, KeyRound, UserPlus, CheckCircle2, Circle, ArrowRight, Sparkles } from 'lucide-react'
+import { Archive, Users, KeyRound, UserPlus, CheckCircle2, Circle, ArrowRight, Sparkles, Mail, UserMinus, UserCheck } from 'lucide-react'
 import { Topbar } from '../../App'
 import { usePlatform, platform, adminName } from './store'
-import { Modal, useToast } from '../../components/ui'
+import { useToast } from '../../components/ui'
+import { InstituteAdminStatus } from './UserManagement'
 import { statusTag } from '../../components/AdminForm'
-import { stTag, ssoTag, AdfsPanel, EditInstitute } from './instituteParts'
+import { stTag, ssoTag, AdfsPanel, EditInstitute, ACTIONS_BY_STATUS, STATUS_ACTIONS, StatusDialog } from './instituteParts'
 
 // Super Admin → one institute, on its own page (not a side panel): every section has room,
 // its own URL (/platform/institutes/:id/:tab) and its own Save. Design prototype only.
@@ -50,14 +51,15 @@ export default function InstituteDetail() {
   const go = (t) => nav(`/platform/institutes/${inst.id}${t === 'overview' ? '' : `/${t}`}`)
   const update = (patch) => platform.setInstitutes((l) => l.map((x) => (x.id === inst.id ? { ...x, ...patch } : x)))
   const instAdmins = admins.filter((a) => a.instituteId === inst.id && a.status !== 'Deactivated')
-  const setStatus = (status) => { update({ status }); setDlg(null); toast(`Institute ${status.toLowerCase()}`) }
+  const setStatus = (status) => { update({ status, statusChangedAt: new Date().toISOString().slice(0, 16).replace('T', ' ') }); toast(STATUS_ACTIONS[dlg].done); setDlg(null) }
 
   return (
     <>
       <Topbar crumbs={[{ label: 'Institutes', to: '/platform' }, { label: inst.name }]}>
-        {inst.status === 'Suspended' && <button className="btn" onClick={() => setStatus('Active')}><Play />Activate</button>}
-        {inst.status === 'Active' && <button className="btn" onClick={() => setDlg('suspend')}><Pause />Suspend</button>}
-        {inst.status !== 'Archived' && <button className="btn ghost" onClick={() => setDlg('archive')}><Archive />Archive</button>}
+        {ACTIONS_BY_STATUS[inst.status].map((a) => {
+          const Icon = STATUS_ACTIONS[a].icon
+          return <button key={a} className={`btn ${a === 'archive' ? 'danger' : ''}`} onClick={() => setDlg(a)}><Icon />{STATUS_ACTIONS[a].label}</button>
+        })}
       </Topbar>
 
       <div className="page">
@@ -65,12 +67,9 @@ export default function InstituteDetail() {
           <h1>{inst.name}</h1>
           <div className="row wrap gap2 hint">
             {stTag(inst.status)}
-            <span className="row gap1"><span className="mono">{inst.tenant}</span>
-              <button className="btn ghost icon sm" aria-label="Copy tenant ID" onClick={() => { navigator.clipboard?.writeText(inst.tenant); toast('Tenant ID copied') }}><Copy /></button></span>
-            <span>· {inst.domain}</span><span>· created {inst.created}</span>
+            <span>{inst.domains.join(', ')}</span><span>· created {inst.created}</span>
           </div>
-          {inst.status === 'Archived' && <div className="notice"><Archive /><span>Archived: data is kept and no one can sign in. Reactivation is a support request.</span></div>}
-          {inst.status === 'Suspended' && <div className="notice warn"><Pause /><span>Suspended: nobody at this institute can sign in. Data is untouched.</span></div>}
+          {inst.status === 'Archived' && <div className="notice"><Archive /><span>Archived: nobody can sign in and the details are read-only. Use Unarchive to make it active again.{inst.statusChangedAt && <span className="hint" style={{ display: 'block' }}>Archived {inst.statusChangedAt}</span>}</span></div>}
         </div>
 
         <div className="tabs" role="tablist" aria-label="Institute sections">
@@ -86,8 +85,10 @@ export default function InstituteDetail() {
 
         {active === 'details' && (
           <div className="card card-pad stack gap4" style={{ maxWidth: 880 }}>
-            <div className="stack" style={{ gap: 2 }}><h2>Institute details</h2><span className="hint">Used on sign-in and shown to the institute’s people. The tenant ID never changes.</span></div>
-            <EditInstitute key={inst.id} inst={inst} list={institutes} onSave={(patch) => { update(patch); toast('Institute details saved') }} />
+            <div className="stack" style={{ gap: 2 }}><h2>Institute details</h2><span className="hint">Used on sign-in and shown to the institute’s people.</span></div>
+            {inst.status === 'Archived'
+              ? <ReadOnlyDetails inst={inst} />
+              : <EditInstitute key={inst.id} inst={inst} list={institutes} onSave={(patch) => { update(patch); toast('Institute details saved') }} />}
           </div>
         )}
 
@@ -107,8 +108,7 @@ export default function InstituteDetail() {
         {active === 'usage' && <Usage inst={inst} />}
       </div>
 
-      {dlg === 'suspend' && <SuspendDialog inst={inst} onClose={() => setDlg(null)} onConfirm={() => setStatus('Suspended')} />}
-      {dlg === 'archive' && <ArchiveDialog inst={inst} onClose={() => setDlg(null)} onConfirm={() => setStatus('Archived')} />}
+      {dlg && <StatusDialog inst={inst} action={dlg} onClose={() => setDlg(null)} onConfirm={setStatus} />}
     </>
   )
 }
@@ -116,16 +116,16 @@ export default function InstituteDetail() {
 function Overview({ inst, instAdmins, go }) {
   const sso = inst.sso?.status || 'Not configured'
   const steps = [
-    { done: true, label: 'Institute details', hint: 'Name, domain, address and campuses are saved.', tab: 'details', action: 'Review' },
-    { done: instAdmins.length > 0, label: 'Institute Admin', hint: instAdmins.length ? instAdmins.map(adminName).join(', ') : 'Nobody can manage departments until an admin is added.', tab: 'admins', action: instAdmins.length ? 'View' : 'Add admin' },
-    { done: sso === 'Active', label: 'ADFS sign-in (optional)', hint: sso === 'Active' ? 'Enabled. People can also use email and password.' : sso === 'Not configured' ? 'Not set up yet. People sign in with email and password.' : `${sso}: test the connection, then enable.`, tab: 'adfs', action: sso === 'Active' ? 'View' : 'Set up' },
+    { done: true, label: 'Institute details', hint: 'Name, domains and address are saved.', tab: 'details', action: 'Review' },
+    { done: instAdmins.length > 0, label: 'Institute Admin', hint: instAdmins.length ? instAdmins.map(adminName).join(', ') : 'Nobody can manage departments until an admin is added.', tab: 'admins', action: instAdmins.length || inst.status !== 'Active' ? 'View' : 'Add admin' },
+    { done: sso === 'Active', label: 'ADFS sign-in (optional)', hint: sso === 'Active' ? 'Enabled. People can also use email and password.' : sso === 'Not configured' ? 'Not set up yet. People sign in with email and password.' : `${sso}: test the connection, then enable.`, tab: 'adfs', action: sso === 'Active' || inst.status === 'Archived' ? 'View' : 'Set up' },
   ]
   return (
     <div className="stack gap5">
       <div className="ledger">
-        <div><span className="eyebrow">Users</span><span className="big">{inst.users}</span><span className="sub"><Users size={12} /> across all departments</span></div>
-        <div><span className="eyebrow">Processes</span><span className="big">{inst.processes}</span><span className="sub"><FileStack size={12} /> in every state</span></div>
-        <div><span className="eyebrow">Storage</span><span className="big">{inst.storage} GB</span><span className="sub"><HardDrive size={12} /> of {inst.storageCap} GB</span></div>
+        <div><span className="eyebrow">Users</span><span className="big">{inst.users}</span><span className="sub"><Users size={12} /> not deactivated</span></div>
+        <div><span className="eyebrow">Processes</span><span className="big">{inst.processes}</span></div>
+        <div><span className="eyebrow">AI usage since onboarding</span><span className="big">{tokensFor(inst, 'all').toLocaleString()}</span><span className="sub"><Sparkles size={12} /> tokens · since {inst.created}</span></div>
         <div><span className="eyebrow">ADFS sign-in</span><span className="big" style={{ fontSize: 20, marginTop: 10 }}>{ssoTag(sso)}</span><span className="sub"><KeyRound size={12} /> email + password always on</span></div>
       </div>
       <div className="card card-pad stack gap3" style={{ maxWidth: 880 }}>
@@ -140,67 +140,122 @@ function Overview({ inst, instAdmins, go }) {
           </div>
         ))}
       </div>
+      <div className="card card-pad stack gap2" style={{ maxWidth: 880 }}>
+        <div className="row spread"><h2 style={{ fontSize: 16 }}>Details</h2><button className="btn ghost sm" onClick={() => go('details')}>Edit details</button></div>
+        <DetailRows inst={inst} />
+      </div>
     </div>
   )
 }
 
+function DetailRows({ inst }) {
+  const address = [inst.address, inst.city, inst.state, inst.zipcode, inst.country].filter(Boolean).join(', ')
+  const rows = [['Website', <a key="w" href={inst.website} target="_blank" rel="noopener noreferrer">{inst.website}</a>], ['Email domains', inst.domains.join(', ')], ['Address', address], ['Description', inst.description || '—']]
+  return (
+    <dl style={{ margin: 0 }}>
+      {rows.map(([k, v]) => <div key={k} style={{ display: 'grid', gridTemplateColumns: '160px 1fr', gap: 16, padding: '8px 0' }} className="small"><dt className="hint">{k}</dt><dd style={{ margin: 0 }}>{v}</dd></div>)}
+    </dl>
+  )
+}
+
+// Archived institutes can't be edited (the app shows the same details read-only).
+function ReadOnlyDetails({ inst }) {
+  return (
+    <DetailRows inst={inst} />
+  )
+}
+
+// Institute admins tab: Resend invitation (invited only), Deactivate per admin, then "Deactivated admins"
+// with Reactivate. Same dialog as User management.
 function Admins({ inst, instAdmins }) {
+  const toast = useToast()
+  const { admins } = usePlatform()
+  const [acting, setActing] = useState(null) // { admin, action }
+  const active = inst.status === 'Active'
+  const deactivated = admins.filter((a) => a.instituteId === inst.id && a.status === 'Deactivated')
   const addLink = `/platform/users?new=${inst.id}`
   return (
-    <div className="stack gap3">
+    <div className="stack gap4">
       <div className="row spread wrap gap2">
-        <span className="hint">Institute Admins manage this institute’s departments and Department Admins. They’re created in User management.</span>
-        {inst.status === 'Active' && <Link className="btn primary" to={addLink}><UserPlus />Add Institute Admin</Link>}
+        <span className="hint">Institute Admins manage this institute’s departments and Department Admins.{!active && inst.status !== 'Archived' && ' Admins can be added or reactivated while the institute is active.'}</span>
+        {active && <Link className="btn primary" to={addLink}><UserPlus />Add Institute Admin</Link>}
       </div>
       <div className="card">
         <table className="table">
-          <thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Added</th></tr></thead>
+          <thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Added</th>{inst.status !== 'Archived' && <th className="actions" />}</tr></thead>
           <tbody>
-            {instAdmins.length === 0 && <tr><td colSpan={4} className="muted" style={{ textAlign: 'center', padding: 32 }}>No Institute Admin yet.</td></tr>}
+            {instAdmins.length === 0 && <tr><td colSpan={5} className="muted" style={{ textAlign: 'center', padding: 32 }}>No active Institute Admin. Nobody can manage departments until one is added or reactivated.</td></tr>}
             {instAdmins.map((a) => (
-              <tr key={a.id}><td className="t-title">{adminName(a)}</td><td className="ink2">{a.email}</td><td>{statusTag(a.status)}</td><td className="hint">{a.created || '—'}</td></tr>
+              <tr key={a.id}>
+                <td className="t-title">{adminName(a)}</td><td className="ink2">{a.email}</td><td>{statusTag(a.status)}</td><td className="hint">{a.created || '—'}</td>
+                {inst.status !== 'Archived' && <td className="actions"><span className="row gap1" style={{ justifyContent: 'flex-end' }}>
+                  {active && a.status === 'Invited' && <button className="btn ghost sm" onClick={() => toast(`Invitation sent again to ${a.email}`)}><Mail />Resend invitation</button>}
+                  <button className="btn ghost sm danger" onClick={() => setActing({ admin: a, action: 'deactivate' })}><UserMinus />Deactivate</button>
+                </span></td>}
+              </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      {deactivated.length > 0 && (
+        <div className="stack gap2">
+          <div className="stack" style={{ gap: 2 }}><h3 style={{ fontSize: 15 }}>Deactivated admins</h3><span className="hint">They can’t sign in. Their history is kept, and they can be reactivated with the same access.</span></div>
+          <div className="card">
+            <table className="table">
+              <thead><tr><th>Name</th><th>Email</th><th>Added</th><th>Deactivated</th>{active && <th className="actions" />}</tr></thead>
+              <tbody>
+                {deactivated.map((a) => (
+                  <tr key={a.id}>
+                    <td>{adminName(a)}</td><td className="muted">{a.email}</td><td className="hint">{a.created || '—'}</td>
+                    <td className="hint">{a.deactivatedOn || 'Not recorded'}{a.statusReason && <div>{a.statusReason}</div>}</td>
+                    {active && <td className="actions"><button className="btn sm" onClick={() => setActing({ admin: a, action: 'reactivate' })}><UserCheck />Reactivate</button></td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {acting && <InstituteAdminStatus {...acting} onClose={() => setActing(null)} onDone={(msg) => { setActing(null); toast(msg) }} />}
     </div>
   )
 }
 
+// Usage tab: AI tokens (no cost) since the institute was onboarded (default) or for a recent
+// period, processes, users and AI usage by feature. Storage isn't shown on the institute's page.
+const PERIODS = [['all', 'Since onboarding'], ['90', 'Last 90 days'], ['30', 'Last 30 days']]
+// `ai` = last 30 days; `aiTotal` = everything since the institute was onboarded.
+const tokensFor = (inst, period) => (period === 'all' ? inst.aiTotal ?? Math.round(inst.ai * 5.1) : Math.round(inst.ai * { '30': 1, '90': 2.6 }[period]))
+const FEATURES = [['Process capture (AI chat)', 0.46], ['Review assistant', 0.18], ['Voice transcription', 0.2], ['Document reading', 0.1], ['Summaries', 0.06]]
 function Usage({ inst }) {
-  const pct = Math.min(100, Math.round((inst.storage / inst.storageCap) * 100))
+  const [period, setPeriod] = useState('all')
+  const tokens = tokensFor(inst, period)
   return (
-    <div className="stack gap4" style={{ maxWidth: 880 }}>
-      <div className="ledger" style={{ '--cols': 3 }}>
-        <div><span className="eyebrow">AI tokens (this month)</span><span className="big">{inst.ai.toLocaleString()}</span><span className="sub"><Sparkles size={12} /> tracked, never limited</span></div>
-        <div><span className="eyebrow">Processes</span><span className="big">{inst.processes}</span><span className="sub">all states</span></div>
-        <div><span className="eyebrow">Users</span><span className="big">{inst.users}</span><span className="sub">all roles</span></div>
+    <div className="stack gap4" style={{ maxWidth: 980 }}>
+      <div className="row spread wrap gap2">
+        <span className="hint">Monitoring only: no billing or quotas. Usage is added up nightly, so today isn’t included yet.</span>
+        <div className="seg" aria-label="Reporting period">{PERIODS.map(([k, l]) => <button key={k} className={period === k ? 'on' : ''} onClick={() => setPeriod(k)}>{l}</button>)}</div>
       </div>
-      <div className="card card-pad stack gap2">
-        <div className="row spread"><b>Storage</b><span className="hint num">{inst.storage} GB of {inst.storageCap} GB · {pct}%</span></div>
-        <div className="stackbar" role="img" aria-label={`Storage ${pct}% used`}><span style={{ width: `${pct}%`, background: 'var(--navy)' }} /></div>
+      <div className="ledger" style={{ '--cols': 3 }}>
+        <div><span className="eyebrow">AI usage (tokens)</span><span className="big">{tokens.toLocaleString()}</span><span className="sub"><Sparkles size={12} /> {period === 'all' ? `since onboarding (${inst.created})` : `last ${period} days`}</span></div>
+        <div><span className="eyebrow">Processes</span><span className="big">{inst.processes}</span></div>
+        <div><span className="eyebrow">Users</span><span className="big">{inst.users}</span><span className="sub">not deactivated</span></div>
+      </div>
+      <div className="stack gap2">
+        <h3 style={{ fontSize: 15 }}>AI usage by feature</h3>
+        <div className="card">
+          <table className="table">
+            <thead><tr><th>Feature</th><th className="right">Tokens</th></tr></thead>
+            <tbody>
+              {tokens === 0 && <tr><td colSpan={2} className="muted" style={{ textAlign: 'center', padding: 32 }}>No AI usage in this period.</td></tr>}
+              {tokens > 0 && FEATURES.map(([f, share]) => <tr key={f}><td>{f}</td><td className="right num">{Math.round(tokens * share).toLocaleString()}</td></tr>)}
+            </tbody>
+          </table>
+        </div>
       </div>
       <Link className="hint" to="/platform/usage">Compare all institutes in Usage by institute</Link>
     </div>
-  )
-}
-
-function SuspendDialog({ inst, onClose, onConfirm }) {
-  const [reason, setReason] = useState('')
-  return (
-    <Modal title={`Suspend ${inst.name}?`} sub={`All ${inst.users} people lose access immediately and active sessions end. Data is kept.`} onClose={onClose}
-      foot={<><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn danger solid" disabled={!reason.trim()} onClick={onConfirm}><Pause />Suspend institute</button></>}>
-      <div className="field"><label htmlFor="sus-reason">Reason</label><input id="sus-reason" className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Contract paused" /><span className="hint">Saved in the audit log.</span></div>
-    </Modal>
-  )
-}
-
-function ArchiveDialog({ inst, onClose, onConfirm }) {
-  const [typed, setTyped] = useState('')
-  return (
-    <Modal title={`Archive ${inst.name}?`} sub="Nothing is deleted. The institute becomes read-only to support and no one can sign in." onClose={onClose}
-      foot={<><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={typed !== inst.tenant} onClick={onConfirm}><Archive />Archive</button></>}>
-      <div className="field"><label htmlFor="arch-confirm">Type the tenant ID <span className="mono">{inst.tenant}</span> to confirm</label><input id="arch-confirm" className="input mono" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={inst.tenant} /></div>
-    </Modal>
   )
 }

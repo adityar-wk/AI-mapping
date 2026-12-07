@@ -329,3 +329,35 @@ export function AdminProfile({ admin, scope, people, onSave, onClose, extra, act
     </Drawer>
   )
 }
+
+// ── Deactivate / reactivate an admin account ──
+// Used by Super Admin (Institute Admins) and Institute Admin (Department Admins).
+// Deactivating signs the person out everywhere and blocks sign-in; nothing they did is deleted.
+// Reactivating restores access with the same role and scope. Someone who never activated their
+// account goes back to Invited and gets a new invitation email.
+export const reactivatedStatus = (a) => (a.deactivatedFrom === 'Invited' ? 'Invited' : 'Active')
+
+export function AccountStatusDialog({ person, action, scopeName, onlyOne, blocked, onConfirm, onClose }) {
+  const [reason, setReason] = useState('')
+  const name = adminName(person)
+  const deactivate = action === 'deactivate'
+  const back = reactivatedStatus(person)
+  return (
+    <Modal title={deactivate ? `Deactivate ${name}?` : `Reactivate ${name}?`}
+      sub={deactivate
+        ? `They’re signed out everywhere and can’t sign in as ${person.roleLabel} of ${scopeName}. Their history is kept, and you can reactivate them later.`
+        : `They get ${person.roleLabel} access to ${scopeName} again.`}
+      onClose={onClose}
+      foot={<><button className="btn ghost" onClick={onClose}>Cancel</button>
+        <button className={`btn ${deactivate ? 'danger solid' : 'primary'}`} disabled={!!blocked} onClick={() => onConfirm(reason.trim())}>{deactivate ? 'Deactivate' : 'Reactivate'}</button></>}>
+      {blocked && <div className="notice err"><span>{blocked}</span></div>}
+      {deactivate && person.status === 'Invited' && <p className="ink2 small">They haven’t activated their account yet. Their invitation link stops working.</p>}
+      {deactivate && onlyOne && <div className="notice warn"><span><b>This is the only active {person.roleLabel} of {scopeName}.</b> Until another is added or reactivated, nobody can manage it.</span></div>}
+      {!deactivate && !blocked && <p className="ink2 small">{back === 'Invited' ? `They never activated their account, so they go back to Invited and a new invitation is sent to ${person.email}.` : `They can sign in again with their existing password or ADFS. We’ll email ${person.email} to let them know.`}</p>}
+      {!blocked && <div className="field"><label htmlFor="acct-reason">Reason <span className="hint">(optional)</span></label><input id="acct-reason" className="input" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder={deactivate ? 'e.g. Left the institute' : 'e.g. Returned from leave'} /><span className="hint">Saved in the audit log.</span></div>}
+    </Modal>
+  )
+}
+
+/** Status filter used on both admin lists. */
+export const STATUS_FILTER = { key: 'status', label: 'Status', options: [['all', 'All statuses'], ['Active', 'Active'], ['Invited', 'Invited'], ['Deactivated', 'Deactivated']] }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { UserPlus, MoreHorizontal, UserX, Trash2, ArrowRightLeft, Search, Mail, Info, Users, AlertTriangle, Eye } from 'lucide-react'
+import { UserPlus, MoreHorizontal, UserX, ArrowRightLeft, Search, Mail, Info, Users, Eye } from 'lucide-react'
 import { Topbar } from '../../App'
 import { USERS, SUPERVISORS, INSTITUTE, PERSONAS } from '../../data'
 import { Avatar, Dropdown, Modal, Tag, useToast } from '../../components/ui'
@@ -146,26 +146,24 @@ export default function People() {
             }} />
         )
       })()}
-      {dlg?.kind === 'deactivate' && <DeactivateDialog p={dlg.person} role={dlg.role} sups={activeSups.filter((s) => s.name !== dlg.person.name)} users={users.filter((u) => u.status === 'Active' && u.id !== dlg.person.id)} onClose={() => setDlg(null)} onDone={() => { setDlg(null); toast(`${dlg.person.name} deactivated — sessions ended`) }} />}
-      {dlg?.kind === 'delete' && (
-        <Modal title={`Delete ${dlg.person.name}?`} sub="This permanently removes a profile that has no history." onClose={() => setDlg(null)}
-          foot={<><button className="btn ghost" onClick={() => setDlg(null)}>Cancel</button><button className="btn danger solid" onClick={() => { setDlg(null); toast('Profile deleted') }}><Trash2 />Delete profile</button></>}>
-          <p className="ink2">{dlg.person.name} has never created, reviewed or approved a process. Their UD account is not affected.</p>
-        </Modal>
-      )}
+      {dlg?.kind === 'deactivate' && <DeactivateDialog p={dlg.person} role={dlg.role} team={users.filter((u) => u.status !== 'Deactivated' && u.supervisor === dlg.person.name).length}
+        sups={activeSups.filter((s) => s.name !== dlg.person.name)} users={users.filter((u) => u.status === 'Active' && u.id !== dlg.person.id)}
+        onClose={() => setDlg(null)} onDone={() => {
+          const set = dlg.role === 'user' ? setUsers : setSups
+          set((all) => all.map((x) => (x.id === dlg.person.id ? { ...x, status: 'Deactivated' } : x)))
+          setDlg(null); toast(`${dlg.person.name} deactivated — sessions ended`)
+        }} />}
     </>
   )
 }
 
 function RowMenu({ person, kind, onPick }) {
-  const hasHistory = person.history
   const deactivated = person.status === 'Deactivated'
   return (
     <Dropdown width={250} trigger={({ toggle }) => <button className="btn ghost sm icon" onClick={toggle} aria-label={`Actions for ${person.name}`}><MoreHorizontal /></button>}>
       <button onClick={() => onPick('edit')}><Eye />View profile</button>
       {kind === 'user' && !deactivated && <button onClick={() => onPick('supervisor')}><ArrowRightLeft />{person.supervisor ? 'Change supervisor' : 'Assign supervisor'}</button>}
-      {!deactivated && <button onClick={() => onPick('deactivate')}><UserX />Deactivate</button>}
-      <button disabled={hasHistory} onClick={() => onPick('delete')} title={hasHistory ? 'Has historical activity' : ''}><Trash2 />{hasHistory ? 'Delete · has history' : 'Delete profile'}</button>
+      {!deactivated && <button className="danger" onClick={() => onPick('deactivate')}><UserX />Deactivate</button>}
     </Dropdown>
   )
 }
@@ -211,48 +209,69 @@ function AddPerson({ users, sups, activeSups, onClose, onCreate }) {
   )
 }
 
-function DeactivateDialog({ p, role, sups, users, onClose, onDone }) {
-  // supervisors still hand over their users; a user's drafts simply stay on record
-  const pending = role === 'supervisor' ? p.pending : 0
-  const [target, setTarget] = useState('')
-  const needs = pending > 0
+function DeactivateDialog({ p, role, team, sups, users, onClose, onDone }) {
+  const drafts = role === 'user' ? (p.drafts || 0) : 0
+  const pending = role === 'supervisor' ? (p.pending || 0) : 0
+  const [draftsTo, setDraftsTo] = useState('')
+  const [teamTo, setTeamTo] = useState('')
+  const [reviewsTo, setReviewsTo] = useState('')
+  const needsTeam = team > 0
+  const ready = (!drafts || draftsTo) && (!needsTeam || teamTo) && (needsTeam || !pending || reviewsTo)
+  const pick = (id, label, hint, value, set, list, placeholder = 'Choose…') => (
+    <div className="field"><label htmlFor={id}>{label}</label>
+      <select id={id} className="select" value={value} onChange={(e) => set(e.target.value)}>
+        <option value="">{placeholder}</option>
+        {list.map((x) => <option key={x.id} value={x.name}>{x.name}</option>)}
+      </select>
+      <span className="hint">{hint}</span>
+    </div>
+  )
+  const reviewsHint = `${pending} submission${pending === 1 ? '' : 's'} waiting for their review. Existing feedback and history move with each submission.`
   return (
     <Modal title={`Deactivate ${p.name}?`} sub="They lose access immediately and any open sessions are ended. Their history stays intact." onClose={onClose}
-      foot={<><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn danger solid" disabled={needs && !target} onClick={onDone}><UserX />Deactivate</button></>}>
-      {needs ? (
-        <>
-          <div className="notice warn"><Info /><span>{role === 'supervisor' ? <>{p.name} has <b>{pending} pending review{pending > 1 ? 's' : ''}</b> and {p.users} assigned users. Reassign them first.</> : null}</span></div>
-          <div className="field"><label>Move reviews and users to</label>
-            <select className="select" value={target} onChange={(e) => setTarget(e.target.value)}>
-              <option value="">Choose…</option>
-              {(role === 'supervisor' ? sups : users).map((x) => <option key={x.id}>{x.name}</option>)}
-            </select>
-            <span className="hint">{role === 'supervisor' ? 'Existing feedback and history move with each submission. ' : ''}Only active people in this department are listed.</span>
-          </div>
-        </>
-      ) : <p className="ink2">{role === 'supervisor' ? `Nothing is assigned to ${p.name}.` : p.drafts ? `${p.name}’s ${p.drafts} unfinished draft${p.drafts > 1 ? 's stay' : ' stays'} on record.` : `${p.name} has no unfinished drafts.`} Approvals, revisions and ownership records will still show their name.</p>}
+      foot={<><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn danger solid" disabled={!ready} onClick={onDone}><UserX />Deactivate</button></>}>
+      {!drafts && !needsTeam && !pending
+        ? <p className="ink2">Nothing is assigned to {p.name}. Approvals, revisions and ownership records will still show their name.</p>
+        : (
+          <>
+            {drafts > 0 && pick('d-drafts', 'Move their open drafts to', `${drafts} open draft${drafts === 1 ? '' : 's'} (including any under review or returned).`, draftsTo, setDraftsTo, users)}
+            {needsTeam && pick('d-team', 'Move their team to', `${team} user${team === 1 ? '' : 's'} report to them.`, teamTo, setTeamTo, sups)}
+            {needsTeam && pending > 0 && pick('d-reviews', 'Move their pending reviews to', reviewsHint, reviewsTo, setReviewsTo, sups, 'Same supervisor as the team')}
+            {!needsTeam && pending > 0 && pick('d-reviews', 'Move their pending reviews to', reviewsHint, reviewsTo, setReviewsTo, sups)}
+            <div className="notice info"><Info /><span>Only active people in this department are listed.</span></div>
+          </>
+        )}
     </Modal>
   )
 }
 
-/* ── Reporting structure: pick a supervisor, manage their team ── */
+/* ── Reporting structure: pick a supervisor, manage their team ──
+   Every user is added with a supervisor (mandatory), so there's no "Unassigned" group (same as the app). */
 function ReportingStructure({ users, sups: allSups, onAdd, onMove, q = '' }) {
-  const [sel, setSel] = useState(allSups[0]?.name || '__none')
+  const [sel, setSel] = useState(allSups[0]?.name || null)
   const term = q.toLowerCase()
   const match = (u) => !term || (u.name + u.email).toLowerCase().includes(term)
-  const team = (name) => users.filter((u) => u.status !== 'Deactivated' && (name === '__none' ? !u.supervisor : u.supervisor === name))
+  const team = (name) => users.filter((u) => u.status !== 'Deactivated' && u.supervisor === name)
   // a supervisor stays in the list if their name matches or anyone on their team does
   const sups = allSups.filter((x) => !term || x.name.toLowerCase().includes(term) || team(x.name).some(match))
-  const unassigned = team('__none')
-  const current = sups.find((x) => x.name === sel)
-  const members = team(sel).filter((u) => !term || current?.name.toLowerCase().includes(term) || match(u))
+  const current = sups.find((x) => x.name === sel) ?? sups[0] ?? null
+  const members = current ? team(current.name).filter((u) => !term || current.name.toLowerCase().includes(term) || match(u)) : []
+
+  if (!current) {
+    return (
+      <div className="card empty">
+        <Users />
+        <span style={{ color: 'var(--ink-2)', fontWeight: 500 }}>{term ? `No one matches “${q}”.` : 'No supervisors yet. Add a supervisor before adding users.'}</span>
+      </div>
+    )
+  }
 
   return (
     <div className="rs">
       <nav className="rs-list" aria-label="Supervisors">
         <div className="rs-list-head">Supervisors</div>
         {sups.map((x) => (
-          <button key={x.id} className={`rs-sup ${sel === x.name ? 'on' : ''}`} onClick={() => setSel(x.name)}>
+          <button key={x.id} className={`rs-sup ${current.name === x.name ? 'on' : ''}`} onClick={() => setSel(x.name)}>
             <Avatar name={x.name} />
             <span className="stack grow" style={{ gap: 1, minWidth: 0 }}>
               <span style={{ fontWeight: 600 }}>{x.name}</span>
@@ -261,38 +280,29 @@ function ReportingStructure({ users, sups: allSups, onAdd, onMove, q = '' }) {
             <span className="rs-count">{team(x.name).length}</span>
           </button>
         ))}
-        <button className={`rs-sup ${sel === '__none' ? 'on' : ''}`} onClick={() => setSel('__none')}>
-          <span className="tile sm amber"><AlertTriangle /></span>
-          <span className="stack grow" style={{ gap: 1 }}><span style={{ fontWeight: 600 }}>Unassigned</span><span className="hint">No reviewer yet</span></span>
-          <span className="rs-count" style={{ color: unassigned.length ? 'var(--returned)' : undefined }}>{unassigned.length}</span>
-        </button>
       </nav>
 
       <section className="card">
         <div className="card-head">
-          {current ? (
-            <div className="row gap2">
-              <Avatar name={current.name} />
-              <div className="stack" style={{ gap: 1 }}>
-                <h3>{current.name}’s team</h3>
-                <span className="hint">{members.length} user{members.length === 1 ? '' : 's'} · {current.pending} pending review{current.pending === 1 ? '' : 's'}</span>
-              </div>
+          <div className="row gap2">
+            <Avatar name={current.name} />
+            <div className="stack" style={{ gap: 1 }}>
+              <h3>{current.name}’s team</h3>
+              <span className="hint">{members.length} user{members.length === 1 ? '' : 's'} · {current.pending} pending review{current.pending === 1 ? '' : 's'}</span>
             </div>
-          ) : (
-            <div className="stack" style={{ gap: 1 }}><h3>Unassigned users</h3><span className="hint">Their submissions have no reviewer until you assign a supervisor.</span></div>
-          )}
-          {current && <button className="btn" onClick={() => onAdd(current)}><UserPlus />Add users</button>}
+          </div>
+          <button className="btn" onClick={() => onAdd(current)}><UserPlus />Add users</button>
         </div>
 
         {members.length === 0 ? (
           <div className="empty">
             <Users />
-            <span style={{ color: 'var(--ink-2)', fontWeight: 500 }}>{current ? `No one reports to ${current.name.split(' ')[0]} yet` : 'Everyone has a supervisor'}</span>
-            {current && <button className="btn sm" onClick={() => onAdd(current)}><UserPlus />Add users</button>}
+            <span style={{ color: 'var(--ink-2)', fontWeight: 500 }}>No one reports to {current.name.split(' ')[0]} yet</span>
+            <button className="btn sm" onClick={() => onAdd(current)}><UserPlus />Add users</button>
           </div>
         ) : (
           <table className="table">
-            <thead><tr><th>User</th><th>Processes</th><th>Status</th><th className="actions">{current ? 'Move to' : 'Assign to'}</th></tr></thead>
+            <thead><tr><th>User</th><th>Processes</th><th>Status</th><th className="actions">Move to</th></tr></thead>
             <tbody>
               {members.map((u) => (
                 <tr key={u.id}>
@@ -300,9 +310,9 @@ function ReportingStructure({ users, sups: allSups, onAdd, onMove, q = '' }) {
                   <td className="num ink2">{u.processes}{u.drafts > 0 && <span className="hint"> · {u.drafts} draft</span>}</td>
                   <td>{statusTag(u.status)}</td>
                   <td className="actions">
-                    <select className="select move-select" value="" aria-label={current ? `Move ${u.name} to another supervisor` : `Assign ${u.name} to a supervisor`}
+                    <select className="select move-select" value="" aria-label={`Move ${u.name} to another supervisor`}
                       onChange={(e) => e.target.value && onMove(u, e.target.value)}>
-                      <option value="">{current ? 'Move to…' : 'Assign to…'}</option>
+                      <option value="">Move to…</option>
                       {allSups.filter((x) => x.name !== u.supervisor).map((x) => <option key={x.id} value={x.name}>{x.name}</option>)}
                     </select>
                   </td>
@@ -348,7 +358,7 @@ function AddUsersDialog({ sup, users, onClose, onDone }) {
             <input type="checkbox" checked={picked.includes(u.id)} onChange={() => toggle(u.id)} />
             <Avatar name={u.name} sm />
             <span className="stack grow" style={{ gap: 0 }}><span style={{ fontWeight: 500 }}>{u.name}</span><span className="hint">{u.email}</span></span>
-            <span className="hint">{u.supervisor ? `Now: ${u.supervisor}` : <span style={{ color: 'var(--returned)' }}>Unassigned</span>}</span>
+            {u.supervisor && <span className="hint">Now: {u.supervisor}</span>}
           </label>
         ))}
         {list.length === 0 && <span className="hint" style={{ padding: 12 }}>No other users match.</span>}

@@ -1,15 +1,16 @@
 import { createContext, useContext, useState } from 'react'
 import { Routes, Route, Navigate, NavLink, Outlet, Link, useNavigate, useLocation } from 'react-router-dom'
 import {
-  FileStack, Plus, Inbox, LayoutDashboard, Users, Building2, ShieldCheck, KeyRound, Ban,
+  FileStack, Plus, Inbox, LayoutDashboard, Users, Building2, ShieldCheck, KeyRound,
   Landmark, BarChart3, SlidersHorizontal, Bell, ChevronRight, LogOut, FlaskConical, FolderKanban, UserCog,
-  Search, Component, TriangleAlert, ChevronDown,
+  Search, Share2, FolderTree,
 } from 'lucide-react'
 import { PERSONAS, INSTITUTE, NOTIFICATIONS } from './data'
-import { Avatar, Dropdown, ToastHost } from './components/ui'
+import { Avatar, ToastHost } from './components/ui'
+import { usePhoto } from './store/profile'
 import NotificationBell from './components/Notifications'
 
-import Login from './pages/Login'
+import { SignIn, SuperAdminSignIn, Activate, ForgotPassword } from './pages/Auth'
 import Home from './pages/user/Home'
 import Capture from './pages/user/Capture'
 import Extraction from './pages/user/Extraction'
@@ -20,13 +21,13 @@ import DeptDashboard from './pages/dept/Dashboard'
 import People from './pages/dept/People'
 import InstOverview from './pages/inst/Overview'
 import DeptAdmins from './pages/inst/Admins'
-import Suspensions from './pages/inst/Suspensions'
 import Institutes from './pages/platform/Institutes'
 import InstituteDetail from './pages/platform/InstituteDetail'
 import Usage from './pages/platform/Usage'
 import UserManagement from './pages/platform/UserManagement'
-import States from './pages/States'
-import ComponentLibrary from './pages/ComponentLibrary'
+import Categories from './pages/supervisor/Categories'
+import Shared from './pages/user/Shared'
+import Profile from './pages/Profile'
 
 const RoleCtx = createContext(null)
 export const useRole = () => useContext(RoleCtx)
@@ -35,32 +36,35 @@ export const HOME = {
   user: '/home', supervisor: '/reviews', deptAdmin: '/dept', instAdmin: '/institute', superAdmin: '/platform',
 }
 
+// Department Admins, Supervisors and Users can create processes; Institute Admins can't (app:
+// PROCESS_AUTHOR_ROLES, decision 1 Dec 2026, TEMPORARY until the product team confirms). "Work" is the last section.
+const WORK = (count) => ({ label: 'Work', items: [
+  { to: '/home', icon: FileStack, label: 'My processes', count },
+  { to: '/capture/new', icon: Plus, label: 'New process' },
+  { to: '/shared', icon: Share2, label: 'Shared with me' },
+] })
+
 const NAV = {
-  user: [
-    { label: 'Work', items: [
-      { to: '/home', icon: FileStack, label: 'My processes', count: 4 },
-      { to: '/capture/new', icon: Plus, label: 'New process' },
-    ] },
-  ],
+  user: [WORK(4)],
   supervisor: [
     { label: 'Review', items: [
       { to: '/reviews', icon: Inbox, label: 'Review queue', count: 3 },
       { to: '/department-processes', icon: FolderKanban, label: 'Department processes' },
+      { to: '/categories', icon: FolderTree, label: 'Categories' },
     ] },
+    WORK(),
   ],
   deptAdmin: [
     { label: 'Office of Sponsored Programs', items: [
       { to: '/dept', icon: LayoutDashboard, label: 'Department summary', end: true },
       { to: '/dept/people', icon: Users, label: 'Users & supervisors' },
     ] },
+    WORK(),
   ],
   instAdmin: [
     { label: 'Institute', items: [
       { to: '/institute', icon: LayoutDashboard, label: 'Overview & departments', end: true },
       { to: '/institute/admins', icon: UserCog, label: 'Department admins' },
-    ] },
-    { label: 'Access', items: [
-      { to: '/institute/suspensions', icon: Ban, label: 'User suspension' },
     ] },
   ],
   superAdmin: [
@@ -77,6 +81,7 @@ function Shell() {
   const { pathname } = useLocation()
   const p = PERSONAS[role]
   const nav = useNavigate()
+  const photo = usePhoto(role)
   return (
     <div className="shell">
       <aside className="side">
@@ -88,7 +93,7 @@ function Shell() {
           </div>
         </div>
 
-        {(role === 'user' || role === 'supervisor') && (
+        {(role === 'user' || role === 'supervisor' || role === 'deptAdmin') && (
           <label className="side-search">
             <Search />
             <input placeholder="Search processes" aria-label="Search processes" />
@@ -106,12 +111,6 @@ function Shell() {
           </nav>
         ))}
 
-        <nav className="nav-group" aria-label="Design review">
-          <div className="nav-label">Design review</div>
-          <NavLink to="/components" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}><Component />Component library</NavLink>
-          <NavLink to="/states" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}><TriangleAlert />Exception states</NavLink>
-        </nav>
-
         <div className="side-foot">
           <div className="persona-switch">
             <span className="hint row" style={{ gap: 6 }}><FlaskConical size={13} />View as persona</span>
@@ -119,20 +118,18 @@ function Shell() {
               {Object.values(PERSONAS).map((x) => <option key={x.key} value={x.key}>{x.role} — {x.name}</option>)}
             </select>
           </div>
-          <Dropdown align="left" up width={220} trigger={({ toggle }) => (
-            <button className="tenant-chip row gap2" onClick={toggle} style={{ border: 0, cursor: 'pointer', flexDirection: 'row', width: '100%', textAlign: 'left' }}>
-              <Avatar name={p.name} />
+          {/* Photo + name opens My profile (every role). Sign out sits beside it. */}
+          <div className="account-row">
+            <button className={`tenant-chip row gap2 ${pathname === '/profile' ? 'on' : ''}`} onClick={() => nav('/profile')} title="My profile" aria-label={`My profile: ${p.name}`}
+              style={{ border: 0, cursor: 'pointer', flexDirection: 'row', textAlign: 'left' }}>
+              <Avatar name={p.name} src={photo} />
               <div className="stack grow" style={{ lineHeight: 1.25, minWidth: 0 }}>
                 <span style={{ fontWeight: 600, fontSize: 13 }}>{p.name}</span>
                 <span className="hint" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.role}</span>
               </div>
-              <ChevronDown size={14} color="var(--ink-3)" />
             </button>
-          )}>
-            <div className="menu-label">{p.email}</div>
-            <div className="menu-label" style={{ paddingTop: 0 }}>{role === 'superAdmin' ? 'Platform administration' : `${p.dept} · UD ADFS`}</div>
-            <button onClick={() => nav('/login')}><LogOut />Sign out</button>
-          </Dropdown>
+            <button className="btn ghost icon sm" onClick={() => nav(role === 'superAdmin' ? '/auth/super-admin/sign-in' : '/auth/sign-in')} aria-label="Sign out" title="Sign out"><LogOut /></button>
+          </div>
         </div>
       </aside>
       <div className="main"><Outlet /></div>
@@ -176,7 +173,12 @@ export default function App() {
     <RoleCtx.Provider value={{ role, setRole }}>
       <ToastHost>
         <Routes>
-          <Route path="/login" element={<Login />} />
+          {/* Sign-in screens, same paths as the app (app/auth/*) */}
+          <Route path="/auth/sign-in" element={<SignIn />} />
+          <Route path="/auth/activate" element={<Activate />} />
+          <Route path="/auth/forgot-password" element={<ForgotPassword />} />
+          <Route path="/auth/super-admin/sign-in" element={<SuperAdminSignIn />} />
+          <Route path="/login" element={<Navigate to="/auth/sign-in" replace />} />
           <Route element={<Shell />}>
             <Route path="/" element={<Navigate to={HOME[role]} replace />} />
             <Route path="/home" element={<Home />} />
@@ -187,19 +189,19 @@ export default function App() {
             <Route path="/process/:id" element={<ProcessView />} />
             <Route path="/department-processes" element={<Queue tab="all" />} />
             <Route path="/reviews" element={<Queue tab="queue" />} />
+            <Route path="/categories" element={<Categories />} />
+            <Route path="/shared" element={<Shared />} />
+            <Route path="/profile" element={<Profile />} />
             <Route path="/dept" element={<DeptDashboard />} />
             <Route path="/dept/people" element={<People />} />
             <Route path="/institute" element={<InstOverview />} />
             <Route path="/institute/departments" element={<Navigate to="/institute" replace />} />
             <Route path="/institute/admins" element={<DeptAdmins />} />
-            <Route path="/institute/suspensions" element={<Suspensions />} />
             <Route path="/platform" element={<Institutes />} />
             <Route path="/platform/institutes/:id" element={<InstituteDetail />} />
             <Route path="/platform/institutes/:id/:tab" element={<InstituteDetail />} />
             <Route path="/platform/usage" element={<Usage />} />
             <Route path="/platform/users" element={<UserManagement />} />
-            <Route path="/states" element={<States />} />
-            <Route path="/components" element={<ComponentLibrary />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
