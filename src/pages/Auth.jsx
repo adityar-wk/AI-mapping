@@ -5,7 +5,7 @@ import {
   ShieldCheck, TriangleAlert, Workflow,
 } from 'lucide-react'
 import { useRole, HOME } from '../App'
-import { PERSONAS } from '../data'
+import { PERSONAS, VISIBLE_PERSONAS } from '../data'
 import { usePlatform } from './platform/store'
 
 // Sign-in screens, the same as the app (ai-mapping-frontend app/auth/* + components/auth/*):
@@ -230,10 +230,9 @@ function DemoAccounts({ onPick }) {
     <div className="auth-demo">
       <span className="hint">Design prototype: sign in as</span>
       <div className="row wrap gap1">
-        {Object.values(PERSONAS).filter((p) => p.key !== 'superAdmin').map((p) => (
+        {VISIBLE_PERSONAS.map((p) => (
           <button key={p.key} type="button" className="chip" onClick={() => onPick(p.email)}>{p.role}</button>
         ))}
-        <Link className="chip" to="/auth/super-admin/sign-in">Super Admin</Link>
       </div>
       <span className="hint">Any email and any password work.</span>
     </div>

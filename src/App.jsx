@@ -5,7 +5,7 @@ import {
   Landmark, BarChart3, SlidersHorizontal, Bell, ChevronRight, LogOut, FlaskConical, FolderKanban, UserCog,
   Search, Share2, FolderTree,
 } from 'lucide-react'
-import { PERSONAS, INSTITUTE, NOTIFICATIONS } from './data'
+import { PERSONAS, VISIBLE_PERSONAS, HIDDEN_PERSONAS, INSTITUTE, NOTIFICATIONS } from './data'
 import { Avatar, ToastHost } from './components/ui'
 import { usePhoto } from './store/profile'
 import NotificationBell from './components/Notifications'
@@ -115,7 +115,7 @@ function Shell() {
           <div className="persona-switch">
             <span className="hint row" style={{ gap: 6 }}><FlaskConical size={13} />View as persona</span>
             <select className="select" value={role} onChange={(e) => { setRole(e.target.value); nav(HOME[e.target.value]) }} aria-label="Switch persona">
-              {Object.values(PERSONAS).map((x) => <option key={x.key} value={x.key}>{x.role} — {x.name}</option>)}
+              {VISIBLE_PERSONAS.map((x) => <option key={x.key} value={x.key}>{x.role} — {x.name}</option>)}
             </select>
           </div>
           {/* Photo + name opens My profile (every role). Sign out sits beside it. */}
@@ -166,7 +166,7 @@ export function Topbar({ crumbs = [], title, children, wide }) {
 
 export default function App() {
   const [role, setRoleState] = useState(() => {
-    try { return localStorage.getItem('pa-role') || 'user' } catch { return 'user' }
+    try { const r = localStorage.getItem('pa-role'); return r && !HIDDEN_PERSONAS.includes(r) ? r : 'user' } catch { return 'user' }
   })
   const setRole = (r) => { setRoleState(r); try { localStorage.setItem('pa-role', r) } catch { /* private mode */ } }
   return (

@@ -17,6 +17,11 @@ export const PERSONAS = {
   superAdmin: { key: 'superAdmin', role: 'Super Admin', name: 'Platform Operations', initials: 'PO', email: 'ops@processatlas.app', dept: 'Platform' },
 }
 
+// Personas hidden from the prototype for now. Their screens and routes stay in the code;
+// remove a key here to bring it back into the persona switch and the sign-in shortcuts.
+export const HIDDEN_PERSONAS = ['superAdmin']
+export const VISIBLE_PERSONAS = Object.values(PERSONAS).filter((p) => !HIDDEN_PERSONAS.includes(p.key))
+
 export const DEPARTMENTS = [
   { id: 'osp', name: 'Office of Sponsored Programs', desc: 'Pre-award and post-award grant administration.', users: 14, supervisors: 3, processes: 22, status: 'Active' },
   { id: 'reg', name: 'Office of the Registrar', desc: 'Enrollment records, transcripts, degree audit.', users: 19, supervisors: 4, processes: 31, status: 'Active' },
